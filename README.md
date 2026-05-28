@@ -1,36 +1,124 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SGH - Seguimiento y alertas de términos
 
-## Getting Started
+Aplicación web interna para seguimiento de trámites/PQRSD, cálculo de términos legales, semáforo de vencimiento, comunicación interna y alertas.
 
-First, run the development server:
+## Stack elegido
+
+- Next.js 16 App Router + TypeScript sobre Node.js.
+- PostgreSQL + Prisma ORM 7.
+- Auth.js/NextAuth con credenciales y roles.
+- Tailwind CSS con componentes estilo shadcn/ui.
+- Worker Node con `node-cron` para alertas.
+- Nodemailer para correo.
+- Vitest para pruebas unitarias del motor de términos.
+
+La decisión fue mantener frontend y backend en Next.js porque simplifica despliegue Node.js, sesiones, rutas internas y vistas protegidas sin separar dos aplicaciones.
+
+## Requisitos
+
+- Node.js 22+.
+- Docker Desktop para PostgreSQL local.
+- npm.
+
+## Instalación local
+
+1. Instala dependencias:
+
+```bash
+npm install
+```
+
+2. Crea variables de entorno:
+
+```bash
+copy .env.example .env
+```
+
+3. Levanta PostgreSQL:
+
+```bash
+docker compose up -d
+```
+
+4. Genera Prisma Client y aplica migraciones:
+
+```bash
+npm run prisma:generate
+npm run prisma:migrate -- --name init
+```
+
+5. Carga datos de ejemplo:
+
+```bash
+npm run prisma:seed
+```
+
+6. Importa la base ajustada de correspondencia, si la tienes disponible:
+
+```bash
+npm run import:adjusted -- "C:\Users\diele\OneDrive\Documentos\Cumplimiento_SGH_Ajustado.xlsx"
+```
+
+7. Ejecuta la app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abre `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Usuarios seed
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Administrador: `admin@sgh.local` / `Admin123*`
+- Monitor: `monitor@sgh.local` / `Monitor123*`
+- Funcionario: `funcionario@sgh.local` / `Funcionario123*`
 
-## Learn More
+## Scripts útiles
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm test
+npm run lint
+npm run build
+npm run worker -- --once
+npm run worker
+npm run import:adjusted -- "C:\ruta\al\Cumplimiento_SGH_Ajustado.xlsx"
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`npm run worker -- --once` ejecuta un escaneo manual. `npm run worker` deja programado el escaneo de lunes a viernes a las 07:00.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Cron externo
 
-## Deploy on Vercel
+También existe un endpoint protegido:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+POST /api/cron/scan-deadlines
+Authorization: Bearer $CRON_SECRET
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Sirve para desplegar en servidores donde prefieras invocar el cálculo diario desde un cron externo.
+
+## Qué incluye esta primera versión
+
+- Modelo Prisma para usuarios, roles, tipologías, festivos, parámetros, trámites, comentarios, notificaciones y auditoría.
+- Seed con usuarios de los tres roles, tipologías legales, festivos de Colombia del año actual y 20 trámites de muestra.
+- Motor centralizado de cálculo de fechas:
+  - días hábiles con día de radicación inclusivo;
+  - exclusión de sábados, domingos y festivos;
+  - días calendario;
+  - meses calendario;
+  - comunicación intermedia;
+  - cumplimiento y semáforo.
+- Pruebas unitarias del motor de términos.
+- Login protegido con Auth.js.
+- Tablero del monitor con KPIs.
+- Bandeja/listado filtrable de trámites.
+- Vista de parametrización.
+- Detalle de trámite con comentarios, comunicación intermedia y registro de respuesta.
+- Vistas diferenciadas por rol: tablero global para monitor/admin y bandeja personal para funcionario.
+- Notificaciones in-app por comentarios/retroalimentación y alertas de términos.
+- Importador de la base ajustada de correspondencia con responsables reales, categorías de recálculo y campos del aplicativo.
+- Worker de alertas y endpoint cron.
+
+## Nota de negocio
+
+En esta versión, `DIAS_CALENDARIO` se interpreta tal como estaba escrito en el prompt: fecha de radicación + N días corridos. Para `DIAS_HABILES` sí se usa conteo inclusivo, donde el día de radicación cuenta como día 1 si es hábil.

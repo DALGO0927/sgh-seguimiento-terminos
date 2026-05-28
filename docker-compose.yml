@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sgh-terminos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sgh
+      POSTGRES_PASSWORD: sgh_dev_password
+      POSTGRES_DB: sgh_terminos
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

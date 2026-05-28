@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMINISTRADOR
+  MONITOR
+  FUNCIONARIO
+}
+
+enum UnidadTermino {
+  DIAS_HABILES
+  DIAS_CALENDARIO
+  MESES_CALENDARIO
+}
+
+enum EstadoTramite {
+  HOLGADO
+  PROXIMO
+  VENCE_HOY_MANANA
+  VENCIDO
+  COMUNICACION_PENDIENTE
+  RESPONDIDO
+}
+
+enum Cumplimiento {
+  PENDIENTE
+  EN_TERMINO
+  FUERA_DE_TERMINO
+}
+
+enum NotificacionTipo {
+  ALERTA_TERMINO
+  ALERTA_COMUNICACION
+  RECORDATORIO
+  RESUMEN_DIARIO
+  COMENTARIO
+}
+
+model User {
+  id             String         @id @default(cuid())
+  nombre         String
+  email          String         @unique
+  usuario        String?        @unique
+  passwordHash   String
+  rol            Role
+  activo         Boolean        @default(true)
+  tramites       Tramite[]      @relation("ResponsableTramite")
+  comentarios    Comentario[]
+  notificaciones Notificacion[]
+  auditorias     Auditoria[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model Tipologia {
+  id                         String         @id @default(cuid())
+  nombre                     String         @unique
+  valor                      Int
+  unidad                     UnidadTermino
+  comunicacionIntermediaDias Int?
+  comunicacionEtiqueta       String?
+  descripcion                String?
+  activa                     Boolean        @default(true)
+  tramites                   Tramite[]
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+}
+
+model Festivo {
+  id          String   @id @default(cuid())
+  fecha       DateTime @unique @db.Date
+  descripcion String
+  createdAt   DateTime @default(now())
+}
+
+model Parametro {
+  clave       String   @id
+  valor       String
+  descripcion String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Tramite {
+  id                         String          @id @default(cuid())
+  radicado                   String          @unique
+  canal                      String
+  tipoOriginal               String?
+  tipologiaId                String
+  tipologia                  Tipologia       @relation(fields: [tipologiaId], references: [id])
+  asunto                     String
+  remitente                  String
+  dependencia                String
+  dependenciaNivel1          String?
+  dependenciaNivel2          String?
+  responsableId              String
+  responsable                User            @relation("ResponsableTramite", fields: [responsableId], references: [id])
+  fechaRadicacion            DateTime        @db.Date
+  fechaFinPlazoFuente        DateTime?       @db.Date
+  fechaLimite                DateTime        @db.Date
+  fechaLimiteComunicacion    DateTime?       @db.Date
+  fechaComunicacionRealizada DateTime?       @db.Date
+  fechaRespuesta             DateTime?       @db.Date
+  radicadoSalida             String?
+  tiemposRespuesta           Int?
+  estadoFuente               String?
+  cumplimientoFuente         String?
+  categoriaAjustada          String?
+  resultadoAjuste            String?
+  observacionRecalculo       String?
+  incidenteResp              String?
+  finalizaCopiaInformativa   Boolean?
+  requiereRespuesta          Boolean         @default(true)
+  fuente                     String          @default("MANUAL")
+  estado                     EstadoTramite   @default(HOLGADO)
+  cumplimiento               Cumplimiento    @default(PENDIENTE)
+  comunicacionRealizada      Boolean         @default(false)
+  comentarios                Comentario[]
+  notificaciones             Notificacion[]
+  createdAt                  DateTime        @default(now())
+  updatedAt                  DateTime        @updatedAt
+
+  @@index([estado])
+  @@index([responsableId])
+  @@index([fechaLimite])
+}
+
+model Comentario {
+  id        String   @id @default(cuid())
+  tramiteId String
+  tramite   Tramite  @relation(fields: [tramiteId], references: [id], onDelete: Cascade)
+  autorId   String
+  autor     User     @relation(fields: [autorId], references: [id])
+  texto     String
+  fecha     DateTime @default(now())
+}
+
+model Notificacion {
+  id        String           @id @default(cuid())
+  usuarioId String
+  usuario   User             @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tramiteId String?
+  tramite   Tramite?         @relation(fields: [tramiteId], references: [id], onDelete: Cascade)
+  tipo      NotificacionTipo
+  mensaje   String
+  leida     Boolean          @default(false)
+  fecha     DateTime         @default(now())
+}
+
+model Auditoria {
+  id        String   @id @default(cuid())
+  usuarioId String?
+  usuario   User?    @relation(fields: [usuarioId], references: [id])
+  entidad   String
+  entidadId String
+  accion    String
+  detalle   Json
+  fecha     DateTime @default(now())
+
+  @@index([entidad, entidadId])
+}
